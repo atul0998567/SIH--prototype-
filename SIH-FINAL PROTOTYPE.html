@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ਅਮ੍ਰਿਤਸਰ ਬੱਸ ਟਰੈਕਰ | Amritsar Bus Tracker</title>
+
+  <!-- Leaflet Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Baloo+2&display=swap" rel="stylesheet"/>
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+  <style>
+    :root {
+      --primary: #d32f2f; /* Punjab red */
+      --primary-dark: #b71c1c;
+      --text: #212121;
+      --text-light: #757575;
+      --bg: #fff8e1; /* Light yellow — Punjab vibe */
+      --card: #ffffff;
+      --border: #ffcc80;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Roboto', 'Baloo 2', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    header {
+      background: var(--primary);
+      color: white;
+      padding: 1rem;
+      text-align: center;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      font-weight: 500;
+    }
+
+    header p {
+      margin: 0.3rem 0 0;
+      font-size: 0.9rem;
+      opacity: 0.9;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding: 1rem;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .search-box {
+      flex: 1;
+      min-width: 200px;
+      padding: 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 0.95rem;
+    }
+
+    button {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 0.6rem 1rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    button:hover {
+      background: var(--primary-dark);
+    }
+
+    .panel {
+      padding: 1rem;
+      margin: 1rem;
+      background: var(--card);
+      border-radius: 8px;
+      box-shadow: 0 1px 5px rgba(0,0,0,0.1);
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .panel h3 {
+      margin: 0 0 0.8rem 0;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 1.1rem;
+    }
+
+    .bus-item {
+      padding: 0.7rem;
+      border-bottom: 1px solid #eee;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .bus-item:hover {
+      background: #fff3e0;
+    }
+
+    .selected {
+      background: #ffebee;
+      font-weight: 500;
+    }
+
+    .badge {
+      display: inline-block;
+      background: var(--primary);
+      color: white;
+      padding: 0.2rem 0.5rem;
+      border-radius: 12px;
+      font-size: 0.8rem;
+      margin-left: 0.5rem;
+    }
+
+    .eta {
+      font-size: 0.9rem;
+      color: #555;
+    }
+
+    #map {
+      width: 100%;
+      height: 65vh;
+      border-radius: 8px;
+      margin: 0 1rem;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+
+    .footer {
+      text-align: center;
+      padding: 1rem;
+      color: var(--text-light);
+      font-size: 0.9rem;
+    }
+
+    /* Low Data Mode */
+    .low-data .leaflet-marker-icon {
+      background: #d32f2f !important;
+      width: 16px !important;
+      height: 16px !important;
+      border: 2px solid white;
+      border-radius: 50%;
+    }
+
+    /* High Contrast */
+    .high-contrast * {
+      filter: invert(1) hue-rotate(180deg);
+    }
+    .high-contrast button {
+      filter: invert(0) hue-rotate(180deg);
+      color: white;
+    }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      .controls {
+        flex-direction: column;
+      }
+      button {
+        width: 100%;
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1><i class="fas fa-bus"></i> <span id="header-title">Amritsar Bus Tracker</span></h1>
+    <p id="header-subtitle">Real-time tracking for Amritsar City Buses</p>
+  </header>
+
+  <div class="controls">
+    <input type="text" id="search" class="search-box" placeholder="Search bus (1-10)..." />
+    <button onclick="toggleLanguage()"><i class="fas fa-language"></i> <span id="lang-btn">Punjabi</span></button>
+    <button onclick="toggleLowData()"><i class="fas fa-compress-arrows-alt"></i> Low Data</button>
+    <button onclick="toggleContrast()"><i class="fas fa-adjust"></i> Contrast</button>
+  </div>
+
+  <div class="panel">
+    <h3><i class="fas fa-bus"></i> <span id="bus-label">Active Buses</span> <span id="bus-count" class="badge">10</span></h3>
+    <div id="bus-list"></div>
+  </div>
+
+  <div id="map"></div>
+
+  <div class="footer">
+    <p>📍 Amritsar, Punjab | 🕒 Live Demo | 🌐 No Internet Required</p>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    // === Amritsar Coordinates ===
+    const AMRITSAR_LAT = 31.6340;
+    const AMRITSAR_LNG = 74.8723;
+
+    // === Demo Stops in Amritsar (Fictional but realistic) ===
+    const stops = [
+      { name: "ਬਸ ਸਟੇਸ਼ਨ", nameEn: "Bus Stand", lat: 31.6340, lng: 74.8723 },
+      { name: "ਸਵਰਨ ਮੰਦਿਰ", nameEn: "Golden Temple", lat: 31.6201, lng: 74.8764 },
+      { name: "ਐਲਾਈਡ ਹਸਪਤਾਲ", nameEn: "Allied Hospital", lat: 31.6175, lng: 74.8660 },
+      { name: "ਕੰਟੋਂਮੈਂਟ", nameEn: "Cantonment", lat: 31.6500, lng: 74.8500 },
+      { name: "ਗੁਰੂ ਨਾਨਕ ਦੇਵ ਯੂਨੀ", nameEn: "GNDU", lat: 31.6180, lng: 74.8750 },
+      { name: "ਚੰਡੀਗੜ੍ਹ ਰੋਡ", nameEn: "Chandigarh Road", lat: 31.6400, lng: 74.8400 }
+    ];
+
+    // === Generate 10 Demo Buses ===
+    let buses = Array.from({ length: 10 }, (_, i) => ({
+      id: i + 1,
+      route: String(i + 1),
+      lat: AMRITSAR_LAT + (Math.random() - 0.5) * 0.04,
+      lng: AMRITSAR_LNG + (Math.random() - 0.5) * 0.04,
+      occupancy: Math.floor(Math.random() * 30) + 10,
+      capacity: 50,
+      driverName: `Driver ${String.fromCharCode(65 + i)}`,
+      nextStop: stops[Math.floor(Math.random() * stops.length)],
+      eta: Math.floor(Math.random() * 15) + 1 + " min"
+    }));
+
+    // === Language Support ===
+    const translations = {
+      en: {
+        header: "Amritsar Bus Tracker",
+        subtitle: "Real-time tracking for Amritsar City Buses",
+        search: "Search bus (1-10)...",
+        langBtn: "Punjabi",
+        lowData: "Low Data Mode",
+        contrast: "High Contrast",
+        activeBuses: "Active Buses"
+      },
+      pa: {
+        header: "ਅਮ੍ਰਿਤਸਰ ਬੱਸ ਟਰੈਕਰ",
+        subtitle: "ਅਮ੍ਰਿਤਸਰ ਸਿਟੀ ਬੱਸਾਂ ਲਈ ਅਸਲੀ ਸਮਾਂ ਟਰੈਕਿੰਗ",
+        search: "ਬੱਸ ਖੋਜੋ (1-10)…",
+        langBtn: "English",
+        lowData: "ਘੱਟ ਡਾਟਾ ਮੋਡ",
+        contrast: "ਉੱਚ ਕੰਟਰਾਸਟ",
+        activeBuses: "ਐਕਟਿਵ ਬੱਸਾਂ"
+      },
+      hi: {
+        header: "अमृतसर बस ट्रैकर",
+        subtitle: "अमृतसर शहर की बसों के लिए वास्तविक समय ट्रैकिंग",
+        search: "बस खोजें (1-10)...",
+        langBtn: "पंजाबी",
+        lowData: "कम डेटा मोड",
+        contrast: "उच्च विपरीत",
+        activeBuses: "सक्रिय बसें"
+      }
+    };
+
+    let currentLang = 'en'; // Start with English
+
+    // === Map Setup ===
+    const map = L.map('map').setView([AMRITSAR_LAT, AMRITSAR_LNG], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap | Demo for Amritsar'
+    }).addTo(map);
+
+    const busIcon = L.icon({
+      iconUrl: 'https://img.icons8.com/color/48/bus.png',
+      iconSize: [32, 32],
+      iconAnchor: [16, 32]
+    });
+
+    const markers = {};
+
+    // === Render UI ===
+    function render() {
+      document.getElementById('bus-count').textContent = buses.length;
+      const list = document.getElementById('bus-list');
+      list.innerHTML = '';
+
+      buses.forEach(bus => {
+        const div = document.createElement('div');
+        div.className = 'bus-item';
+        div.innerHTML = `
+          <strong>ਬੱਸ ${bus.route}</strong>
+          <span class="badge">${bus.occupancy}/${bus.capacity}</span><br>
+          <span id="next-stop-${bus.id}">👉 ${bus.nextStop.nameEn || bus.nextStop.name}</span><br>
+          <small class="eta">${trans('eta')} <strong>${bus.eta}</strong></small>
+        `;
+        div.onclick = () => selectBus(bus);
+        list.appendChild(div);
+      });
+
+      updateMarkers();
+    }
+
+    // === Update Markers ===
+    function updateMarkers() {
+      buses.forEach(bus => {
+        const pos = [bus.lat, bus.lng];
+        if (markers[bus.id]) {
+          markers[bus.id].setLatLng(pos);
+        } else {
+          const marker = L.marker(pos, { icon: document.body.classList.contains('low-data') ? undefined : busIcon })
+            .addTo(map)
+            .bindPopup(generatePopup(bus));
+          markers[bus.id] = marker;
+        }
+      });
+    }
+
+    // === Generate Popup ===
+    function generatePopup(bus) {
+      const stop = bus.nextStop;
+      return `
+        <b>ਬੱਸ #${bus.route}</b><br>
+        ਡਰਾਈਵਰ: ${bus.driverName}<br>
+        ਅਗਲਾ ਸਟਾਪ: ${stop.name} (${stop.nameEn})<br>
+        ਅਨੁਮਾਨਤ: ${bus.eta} ਵਿੱਚ<br>
+        ਯਾਤਰੀ: ${bus.occupancy}/${bus.capacity}
+      `;
+    }
+
+    // === Select Bus ===
+    function selectBus(bus) {
+      document.querySelectorAll('.bus-item').forEach(el => el.classList.remove('selected'));
+      event.target.classList.add('selected');
+
+      map.flyTo([bus.lat, bus.lng], 15);
+      if (markers[bus.id]) markers[bus.id].openPopup();
+    }
+
+    // === Simulate Movement ===
+    function moveBuses() {
+      buses = buses.map(bus => {
+        // Move slightly
+        bus.lat += (Math.random() - 0.5) * 0.002;
+        bus.lng += (Math.random() - 0.5) * 0.002;
+
+        // Randomly update ETA and next stop
+        if (Math.random() < 0.2) {
+          bus.nextStop = stops[Math.floor(Math.random() * stops.length)];
+          bus.eta = Math.floor(Math.random() * 15) + 1 + " min";
+        }
+
+        return bus;
+      });
+      render();
+    }
+
+    // === Search Buses ===
+    document.getElementById('search').addEventListener('input', (e) => {
+      const q = e.target.value.trim();
+      if (!q) return document.querySelectorAll('.bus-item').forEach(el => el.style.display = 'block');
+
+      document.querySelectorAll('.bus-item').forEach(el => {
+        const busNum = el.innerHTML.match(/ਬੱਸ (\d+)/)?.[1];
+        el.style.display = busNum === q ? 'block' : 'none';
+      });
+    });
+
+    // === Language Toggle ===
+    function toggleLanguage() {
+      currentLang = currentLang === 'en' ? 'pa' : currentLang === 'pa' ? 'hi' : 'en';
+      updateLanguage();
+    }
+
+    function updateLanguage() {
+      const t = translations[currentLang];
+      document.getElementById('header-title').textContent = t.header;
+      document.getElementById('header-subtitle').textContent = t.subtitle;
+      document.getElementById('search').placeholder = t.search;
+      document.getElementById('lang-btn').textContent = t.langBtn;
+      document.getElementById('bus-label').textContent = t.activeBuses;
+    }
+
+    function trans(key) {
+      return translations[currentLang][key] || key;
+    }
+
+    // === Low Data Mode ===
+    function toggleLowData() {
+      document.body.classList.toggle('low-data');
+      Object.values(markers).forEach(m => m.remove());
+      markers = {};
+      updateMarkers();
+    }
+
+    // === High Contrast ===
+    function toggleContrast() {
+      document.body.classList.toggle('high-contrast');
+    }
+
+    // === Auto Refresh ===
+    setInterval(moveBuses, 3000); // Move every 3 seconds
+
+    // === Initial Load ===
+    updateLanguage();
+    render();
+  </script>
+</body>
+</html>
